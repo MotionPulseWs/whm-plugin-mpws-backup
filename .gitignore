@@ -1,0 +1,10 @@
+# Configuración activa (contiene rutas del servidor)
+conf/custombackup.conf
+
+# Logs
+*.log
+
+# Archivos temporales
+*.tmp
+*.bak
+.DS_Store

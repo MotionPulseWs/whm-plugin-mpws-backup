@@ -1,0 +1,24 @@
+# WHM Custom Backup Plugin — Configuración de ejemplo
+# Copia este archivo como: /usr/local/cpanel/var/custombackup/custombackup.conf
+
+# Activar/desactivar el plugin (0 = desactivado, 1 = activado)
+enabled = 0
+
+# Días de backup (Mon Tue Wed Thu Fri Sat Sun)
+schedule_days = Mon,Tue,Wed,Thu,Fri,Sat
+
+# Hora de inicio del backup (0-23)
+schedule_hour = 2
+
+# Minuto de inicio (0-59)
+schedule_min = 0
+
+# Directorio local de backups
+backup_dir = /backupLocal
+
+# Buffer de espacio extra en GB (sobre el tamaño de la siguiente cuenta)
+# Ejemplo: si la cuenta pesa 40GB, se necesitan 40+10=50GB libres
+buffer_gb = 10
+
+# Días de retención en S3 (manejado por WHM, solo referencia)
+retention_days = 4
