@@ -4,7 +4,7 @@
 # WHM Custom Backup Plugin
 # =============================================================================
 # Descripción:
-#   Reemplaza el orden aleatorio de WHM comprimiendo cuentas de menor a mayor.
+#   Reemplaza el orden aleatorio de WHM comprimiendo cuentas de mayor a menor.
 #   Verifica espacio disponible antes de cada compresión y pausa si es necesario.
 #   WHM sigue manejando la subida a S3, retención y eliminación local.
 # =============================================================================
@@ -19,7 +19,13 @@ LOG_FILE="/usr/local/cpanel/logs/custombackup/backup_$(date +%Y-%m-%d).log"
 STATUS_FILE="/usr/local/cpanel/var/custombackup/status.json"
 LOCK_FILE="/var/run/custombackup.lock"
 BACKUP_DIR="/backupLocal"
-BUFFER_GB=10  # GB extra de buffer sobre el tamaño de la siguiente cuenta
+BUFFER_GB=10  # valor por defecto, se sobreescribe abajo si custombackup.conf lo define
+
+# Si existe config guardada desde la UI, usar buffer_gb de ahí en vez del default
+if [[ -f "$CONF_FILE" ]]; then
+    conf_buffer=$(grep -E '^\s*buffer_gb\s*=' "$CONF_FILE" | tail -1 | cut -d= -f2 | tr -d '[:space:]')
+    [[ "$conf_buffer" =~ ^[0-9]+$ ]] && BUFFER_GB="$conf_buffer"
+fi
 
 # -----------------------------------------------------------------------------
 # FUNCIONES DE UTILIDAD
@@ -78,11 +84,14 @@ get_account_size_gb() {
         return
     fi
 
-    # Suma directorio home + base de datos MySQL del usuario
+    # Suma directorio home + bases de datos del usuario. cPanel nombra las DBs
+    # como "usuario" o "usuario_algo" — no asumir que el usuario de MySQL
+    # coincide con el usuario de cPanel (mysql.db casi nunca lo hace, por eso
+    # esto antes devolvía NULL y tronaba el script con set -u).
     local home_size db_size total_kb
     home_size=$(du -sk "$home_dir" 2>/dev/null | awk '{print $1}' || echo "0")
-    db_size=$(mysql -N -e "SELECT SUM(data_length + index_length) FROM information_schema.tables WHERE table_schema IN (SELECT db FROM mysql.db WHERE user='$user');" 2>/dev/null || echo "0")
-    db_size=${db_size:-0}
+    db_size=$(mysql -N -e "SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = '$user' OR table_schema LIKE '${user}\_%';" 2>/dev/null)
+    [[ "$db_size" =~ ^[0-9]+$ ]] || db_size=0
 
     total_kb=$((home_size + db_size / 1024))
     echo "scale=2; $total_kb / 1048576" | bc
@@ -160,7 +169,7 @@ wait_for_space() {
 # FUNCIONES DE CUENTAS CPANEL
 # -----------------------------------------------------------------------------
 
-# Retorna lista de cuentas cPanel ordenadas de menor a mayor (usuario:tamaño_gb)
+# Retorna lista de cuentas cPanel ordenadas de mayor a menor (usuario:tamaño_gb)
 get_accounts_sorted() {
     log_info "Analizando tamaños de cuentas cPanel..."
     local accounts=()
@@ -174,8 +183,10 @@ get_accounts_sorted() {
         log_info "  Cuenta: $user — ${size_gb}GB"
     done < <(ls /var/cpanel/users/ 2>/dev/null)
 
-    # Ordenar de menor a mayor por tamaño
-    printf '%s\n' "${accounts[@]}" | sort -t: -k1 -n
+    # Ordenar de mayor a menor por tamaño: la cuenta más pesada se comprime
+    # primero, cuando hay más espacio libre disponible, en vez de dejarla
+    # para el final después de que otras hayan podido acumular espacio ocupado
+    printf '%s\n' "${accounts[@]}" | sort -t: -k1 -rn
 }
 
 # -----------------------------------------------------------------------------
@@ -204,7 +215,7 @@ run_backup() {
     local total=${#sorted_accounts[@]}
     local current=0
 
-    log_info "Total de cuentas a respaldar: $total (ordenadas de menor a mayor)"
+    log_info "Total de cuentas a respaldar: $total (ordenadas de mayor a menor)"
     log_info ""
 
     for entry in "${sorted_accounts[@]}"; do

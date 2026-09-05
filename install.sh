@@ -46,12 +46,13 @@ log_success "Directorios creados"
 
 # ── Copiar archivos ──
 log_info "Instalando backup_manager.sh..."
-cp "$SCRIPT_DIR/scripts/backup_manager.sh" "$BACKUP_SCRIPT_DIR/backup_manager.sh"
+cp "$SCRIPT_DIR/backup_manager.sh" "$BACKUP_SCRIPT_DIR/backup_manager.sh"
 chmod 750 "$BACKUP_SCRIPT_DIR/backup_manager.sh"
 log_success "backup_manager.sh instalado en $BACKUP_SCRIPT_DIR/"
 
 log_info "Instalando interfaz CGI..."
-cp "$SCRIPT_DIR/plugin/custombackup.pl" "$CGI_DIR/index.cgi"
+cp "$SCRIPT_DIR/custombackup.pl" "$CGI_DIR/index.cgi"
+cp "$SCRIPT_DIR/custombackup.tmpl" "$CGI_DIR/custombackup.tmpl"
 chmod 755 "$CGI_DIR/index.cgi"
 log_success "index.cgi instalado en $CGI_DIR/"
 
