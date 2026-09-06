@@ -243,7 +243,7 @@ run_backup() {
         log_info "Comprimiendo cuenta '$user'..."
         update_status "compressing" "$user" "Comprimiendo [$current/$total] — ${size_gb}GB"
 
-        if mkdir -p "$BACKUP_DIR/$today/accounts" && /scripts/pkgacct --backup --skipbwdata=1 "$user" "$BACKUP_DIR/$today/accounts" >> "$LOG_FILE" 2>&1; then
+        if mkdir -p "$BACKUP_DIR/$today/accounts" && /scripts/pkgacct --backup --skipbwdata "$user" "$BACKUP_DIR/$today/accounts" >> "$LOG_FILE" 2>&1; then
             log_success "Cuenta '$user' comprimida exitosamente"
         else
             log_error "Error al comprimir la cuenta '$user'"
