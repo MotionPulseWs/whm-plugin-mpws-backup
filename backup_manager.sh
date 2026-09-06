@@ -37,7 +37,10 @@ log() {
     local message="$*"
     local timestamp
     timestamp=$(date '+%Y-%m-%d %H:%M:%S')
-    echo "[$timestamp] [$level] $message" | tee -a "$LOG_FILE"
+    # >&2 (no stdout): get_accounts_sorted() se captura por sustitucion de
+    # proceso via mapfile en run_backup(), y tee hacia stdout se colaba en
+    # ese array como si fueran cuentas — reventaba pkgacct con basura.
+    echo "[$timestamp] [$level] $message" | tee -a "$LOG_FILE" >&2
 }
 
 log_info()    { log "INFO " "$@"; }
